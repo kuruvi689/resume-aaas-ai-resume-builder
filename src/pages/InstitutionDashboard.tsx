@@ -76,7 +76,7 @@ export default function InstitutionDashboard() {
   };
 
   const daysUntilExpiry = stats?.expiresAt
-    ? Math.ceil((stats.expiresAt.toMillis() - Date.now()) / (1000 * 60 * 60 * 24))
+    ? Math.ceil((stats.expiresAt - Date.now()) / (1000 * 60 * 60 * 24))
     : 0;
 
   if (!user) return <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center text-white">Loading...</div>;

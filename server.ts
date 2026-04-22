@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import admin from 'firebase-admin';
 import dotenv from 'dotenv';
 import fs from 'fs';
+import { handler as useCreditHandler } from './src/api/institution/useCredit';
 
 dotenv.config();
 
@@ -146,103 +147,129 @@ async function startServer() {
     }
   });
 
-  // POST /api/institution/verify-payment - Verify Razorpay payment and activate institution
-  app.post('/api/institution/verify-payment', async (req, res) => {
-    const { razorpayPaymentId, razorpayOrderId, razorpaySignature, institutionId } = req.body;
+// POST /api/institution/verify-payment - Verify Razorpay payment and activate institution
+   app.post('/api/institution/verify-payment', async (req, res) => {
+     const { razorpayPaymentId, razorpayOrderId, razorpaySignature, institutionId } = req.body;
 
-    try {
-      const secret = process.env.RAZORPAY_KEY_SECRET || '';
-      const expectedSignature = crypto
-        .createHmac('sha256', secret)
-        .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-        .digest('hex');
+     try {
+       const secret = process.env.RAZORPAY_KEY_SECRET || '';
+       const expectedSignature = crypto
+         .createHmac('sha256', secret)
+         .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+         .digest('hex');
 
-      if (expectedSignature !== razorpaySignature) {
-        return res.status(400).json({ success: false, error: 'Invalid signature' });
-      }
+       if (expectedSignature !== razorpaySignature) {
+         return res.status(400).json({ success: false, error: 'Invalid signature' });
+       }
 
-      const institutionRef = db.collection('institutions').doc(institutionId);
-      const institutionDoc = await institutionRef.get();
+       const institutionRef = db.collection('institutions').doc(institutionId);
+       const institutionDoc = await institutionRef.get();
 
-      if (!institutionDoc.exists) {
-        return res.status(404).json({ success: false, error: 'Institution not found' });
-      }
+       if (!institutionDoc.exists) {
+         return res.status(404).json({ success: false, error: 'Institution not found' });
+       }
 
-      const institutionData = institutionDoc.data();
+       const institutionData = institutionDoc.data();
 
-      // Create/update coordinator
-      const coordinatorQuery = await db.collection('coordinators')
-        .where('email', '==', institutionData?.coordinatorEmail)
-        .limit(1)
-        .get();
+       // Create/update coordinator
+       const coordinatorQuery = await db.collection('coordinators')
+         .where('email', '==', institutionData?.coordinatorEmail)
+         .limit(1)
+         .get();
 
-      let coordinatorId = '';
-      if (coordinatorQuery.empty) {
-        const coordinatorRef = db.collection('coordinators').doc();
-        coordinatorId = coordinatorRef.id;
-        await coordinatorRef.set({
-          uid: coordinatorId,
-          email: institutionData?.coordinatorEmail,
-          displayName: institutionData?.coordinatorEmail.split('@')[0],
-          institutionsReferred: [institutionId],
-          commissionOwed: institutionData?.tierPrice * 0.10,
-          commissionPaid: 0,
-          createdAt: admin.firestore.FieldValue.serverTimestamp()
-        });
-      } else {
-        coordinatorId = coordinatorQuery.docs[0].id;
-        const coordinatorRef = db.collection('coordinators').doc(coordinatorId);
-        const currentOwed = coordinatorQuery.docs[0].data().commissionOwed || 0;
-        await coordinatorRef.update({
-          institutionsReferred: admin.firestore.FieldValue.arrayUnion(institutionId),
-          commissionOwed: currentOwed + (institutionData?.tierPrice * 0.10)
-        });
-      }
+       let coordinatorId = '';
+       if (coordinatorQuery.empty) {
+         const coordinatorRef = db.collection('coordinators').doc();
+         coordinatorId = coordinatorRef.id;
+         await coordinatorRef.set({
+           uid: coordinatorId,
+           email: institutionData?.coordinatorEmail,
+           displayName: institutionData?.coordinatorEmail.split('@')[0],
+           institutionsReferred: [institutionId],
+           commissionOwed: institutionData?.tierPrice * 0.10,
+           commissionPaid: 0,
+           createdAt: admin.firestore.FieldValue.serverTimestamp()
+         });
+       } else {
+         coordinatorId = coordinatorQuery.docs[0].id;
+         const coordinatorRef = db.collection('coordinators').doc(coordinatorId);
+         const currentOwed = coordinatorQuery.docs[0].data().commissionOwed || 0;
+         await coordinatorRef.update({
+           institutionsReferred: admin.firestore.FieldValue.arrayUnion(institutionId),
+           commissionOwed: currentOwed + (institutionData?.tierPrice * 0.10)
+         });
+       }
 
-      // Activate institution
-      await institutionRef.update({
-        status: 'active',
-        coordinatorId: coordinatorId
-      });
+       // Find the admin user by adminEmail and set their role and institutionId
+       const adminUserQuery = await db.collection('users')
+         .where('email', '==', institutionData?.adminEmail)
+         .limit(1)
+         .get();
 
-      res.json({
-        success: true,
-        data: { creditsGranted: institutionData?.creditsPurchased }
-      });
-    } catch (error: any) {
-      console.error('Institution Verify Payment Error:', error);
-      res.status(500).json({ success: false, error: error.message });
-    }
-  });
+       if (!adminUserQuery.empty) {
+         await adminUserQuery.docs[0].ref.update({
+           role: 'institutionAdmin',
+           institutionId: institutionId
+         });
+       }
 
-  // GET /api/institution/:id/stats - Get institution stats
-  app.get('/api/institution/:id/stats', async (req, res) => {
-    const { id } = req.params;
+       // Find the coordinator user by coordinatorEmail and set their role and coordinatorDocId
+       const coordUserQuery = await db.collection('users')
+         .where('email', '==', institutionData?.coordinatorEmail)
+         .limit(1)
+         .get();
 
-    try {
-      const institutionDoc = await db.collection('institutions').doc(id).get();
-      if (!institutionDoc.exists) {
-        return res.status(404).json({ success: false, error: 'Institution not found' });
-      }
+       if (!coordUserQuery.empty) {
+         await coordUserQuery.docs[0].ref.update({
+           role: 'coordinator',
+           coordinatorDocId: coordinatorId
+         });
+       }
 
-      const data = institutionDoc.data();
-      const studentsSnapshot = await db.collection('institutions').doc(id).collection('students').get();
+       // Activate institution
+       await institutionRef.update({
+         status: 'active',
+         coordinatorId: coordinatorId
+       });
 
-      res.json({
-        success: true,
-        data: {
-          creditsPurchased: data?.creditsPurchased || 0,
-          creditsUsed: data?.creditsUsed || 0,
-          creditsRemaining: data?.creditsRemaining || 0,
-          studentCount: studentsSnapshot.size,
-          expiresAt: data?.expiresAt
-        }
-      });
-    } catch (error: any) {
-      console.error('Institution Stats Error:', error);
-      res.status(500).json({ success: false, error: error.message });
-    }
-  });
+       res.json({
+         success: true,
+         data: { creditsGranted: institutionData?.creditsPurchased }
+       });
+     } catch (error: any) {
+       console.error('Institution Verify Payment Error:', error);
+       res.status(500).json({ success: false, error: error.message });
+     }
+   });
+
+// GET /api/institution/:id/stats - Get institution stats
+   app.get('/api/institution/:id/stats', async (req, res) => {
+     const { id } = req.params;
+
+     try {
+       const institutionDoc = await db.collection('institutions').doc(id).get();
+       if (!institutionDoc.exists) {
+         return res.status(404).json({ success: false, error: 'Institution not found' });
+       }
+
+       const data = institutionDoc.data();
+       const studentsSnapshot = await db.collection('institutions').doc(id).collection('students').get();
+
+       res.json({
+         success: true,
+         data: {
+           creditsPurchased: data?.creditsPurchased || 0,
+           creditsUsed: data?.creditsUsed || 0,
+           creditsRemaining: data?.creditsRemaining || 0,
+           studentCount: studentsSnapshot.size,
+           expiresAt: data?.expiresAt?.toMillis() || null
+         }
+       });
+     } catch (error: any) {
+       console.error('Institution Stats Error:', error);
+       res.status(500).json({ success: false, error: error.message });
+     }
+   });
 
   // POST /api/institution/:id/grant-credit - Grant credit to student
   app.post('/api/institution/:id/grant-credit', async (req, res) => {
@@ -312,36 +339,37 @@ async function startServer() {
     }
   });
 
-  // GET /api/institution/:id/students - Get paginated student list
-  app.get('/api/institution/:id/students', async (req, res) => {
-    const { id } = req.params;
-    const { page = '1', limit = '20' } = req.query;
+// GET /api/institution/:id/students - Get paginated student list
+   app.get('/api/institution/:id/students', async (req, res) => {
+     const { id } = req.params;
+     const { page = '1', limit = '20' } = req.query;
 
-    try {
-      const pageNum = parseInt(page as string);
-      const limitNum = parseInt(limit as string);
-      const offset = (pageNum - 1) * limitNum;
+     try {
+       const pageNum = parseInt(page as string);
+       const limitNum = parseInt(limit as string);
+       const offset = (pageNum - 1) * limitNum;
 
-      const studentsSnapshot = await db.collection('institutions').doc(id)
-        .collection('students')
-        .orderBy('joinedAt', 'desc')
-        .limit(limitNum)
-        .get();
+       const studentsSnapshot = await db.collection('institutions').doc(id)
+         .collection('students')
+         .orderBy('joinedAt', 'desc')
+         .limit(limitNum)
+         .get();
 
-      const students = studentsSnapshot.docs.map(doc => ({
-        uid: doc.data().uid,
-        email: doc.data().email,
-        creditsGranted: doc.data().creditsGranted,
-        creditsUsed: doc.data().creditsUsed,
-        resumesExported: doc.data().creditsUsed || 0
-      }));
+       const students = studentsSnapshot.docs.map(doc => ({
+         uid: doc.data().uid,
+         email: doc.data().email,
+         creditsGranted: doc.data().creditsGranted,
+         creditsUsed: doc.data().creditsUsed,
+         resumesExported: doc.data().creditsUsed || 0,
+         joinedAt: doc.data().joinedAt?.toMillis() || null
+       }));
 
-      res.json({ success: true, data: { students, page: pageNum, hasMore: students.length === limitNum } });
-    } catch (error: any) {
-      console.error('Institution Students Error:', error);
-      res.status(500).json({ success: false, error: error.message });
-    }
-  });
+       res.json({ success: true, data: { students, page: pageNum, hasMore: students.length === limitNum } });
+     } catch (error: any) {
+       console.error('Institution Students Error:', error);
+       res.status(500).json({ success: false, error: error.message });
+     }
+   });
 
   // GET /api/coordinator/:id/commissions - Get coordinator commission info
   app.get('/api/coordinator/:id/commissions', async (req, res) => {
@@ -390,29 +418,50 @@ async function startServer() {
     }
   });
 
-  // POST /api/admin/payout - Mark commission as paid
-  app.post('/api/admin/payout', async (req, res) => {
-    const { coordinatorId, amount } = req.body;
+   // POST /api/admin/payout - Mark commission as paid
+   app.post('/api/admin/payout', async (req, res) => {
+     const { coordinatorId, amount } = req.body;
 
-    try {
-      const coordinatorRef = db.collection('coordinators').doc(coordinatorId);
-      const coordinatorDoc = await coordinatorRef.get();
+     // Verify Firebase ID token and check admin role
+     const authHeader = req.headers.authorization;
+     if (!authHeader?.startsWith('Bearer ')) {
+       return res.status(401).json({ success: false, error: 'Unauthorized' });
+     }
+     
+     try {
+       const token = authHeader.split('Bearer ')[1];
+       const decoded = await admin.auth().verifyIdToken(token);
+       const callerDoc = await db.collection('users').doc(decoded.uid).get();
+       
+       if (callerDoc.data()?.role !== 'admin' && decoded.email !== 'ssivanesh544@gmail.com') {
+         return res.status(403).json({ success: false, error: 'Forbidden' });
+       }
+     } catch {
+       return res.status(401).json({ success: false, error: 'Invalid token' });
+     }
 
-      if (!coordinatorDoc.exists) {
-        return res.status(404).json({ success: false, error: 'Coordinator not found' });
-      }
+     try {
+       const coordinatorRef = db.collection('coordinators').doc(coordinatorId);
+       const coordinatorDoc = await coordinatorRef.get();
 
-      const currentPaid = coordinatorDoc.data()?.commissionPaid || 0;
-      await coordinatorRef.update({
-        commissionPaid: currentPaid + amount
-      });
+       if (!coordinatorDoc.exists) {
+         return res.status(404).json({ success: false, error: 'Coordinator not found' });
+       }
 
-      res.json({ success: true, data: { commissionPaid: currentPaid + amount } });
-    } catch (error: any) {
-      console.error('Admin Payout Error:', error);
-      res.status(500).json({ success: false, error: error.message });
-    }
-  });
+       const currentPaid = coordinatorDoc.data()?.commissionPaid || 0;
+       await coordinatorRef.update({
+         commissionPaid: currentPaid + amount
+       });
+
+       res.json({ success: true, data: { commissionPaid: currentPaid + amount } });
+     } catch (error: any) {
+       console.error('Admin Payout Error:', error);
+       res.status(500).json({ success: false, error: error.message });
+     }
+   });
+
+   // POST /api/institution/use-credit - Use institutional credit for student
+   app.post('/api/institution/use-credit', useCreditHandler);
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production') {

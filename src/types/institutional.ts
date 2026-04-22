@@ -43,12 +43,12 @@ export interface CoordinatorProfile {
 }
 
 export interface InstitutionStats {
-  creditsPurchased: number;
-  creditsUsed: number;
-  creditsRemaining: number;
-  studentCount: number;
-  expiresAt: Timestamp;
-}
+   creditsPurchased: number;
+   creditsUsed: number;
+   creditsRemaining: number;
+   studentCount: number;
+   expiresAt: number | null;
+ }
 
 export interface StudentWithUsage {
   uid: string;

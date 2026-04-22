@@ -8,15 +8,15 @@ import { Users, FileText, Shield, Trash2, CheckCircle, XCircle, Search, LayoutDa
 import { useNavigate } from 'react-router-dom';
 
 export default function Admin() {
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [resumes, setResumes] = useState<Resume[]>([]);
-  const [institutions, setInstitutions] = useState<InstitutionProfile[]>([]);
-  const [coordinators, setCoordinators] = useState<CoordinatorProfile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'users' | 'resumes' | 'institutions'>('users');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isAdmin, setIsAdmin] = useState(false);
-  const navigate = useNavigate();
+const [users, setUsers] = useState<UserProfile[]>([]);
+const [resumes, setResumes] = useState<Resume[]>([]);
+const [institutions, setInstitutions] = useState<InstitutionProfile[]>([]);
+const [coordinators, setCoordinators] = useState<CoordinatorProfile[]>([]);
+const [loading, setLoading] = useState(true);
+const [activeTab, setActiveTab] = useState<'users' | 'resumes' | 'institutions' | 'coordinators'>('users');
+const [searchTerm, setSearchTerm] = useState('');
+const [isAdmin, setIsAdmin] = useState(false);
+const navigate = useNavigate();
 
   useEffect(() => {
     const checkAdmin = async () => {
@@ -158,26 +158,32 @@ export default function Admin() {
 
         {/* Tabs & Search */}
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
-          <div className="flex bg-gray-900 rounded-lg p-1">
-            <button
-              onClick={() => setActiveTab('users')}
-              className={`px-6 py-2 rounded-md transition-all ${activeTab === 'users' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
-            >
-              Users
-            </button>
-            <button
-              onClick={() => setActiveTab('resumes')}
-              className={`px-6 py-2 rounded-md transition-all ${activeTab === 'resumes' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
-            >
-              Resumes
-            </button>
-            <button
-              onClick={() => setActiveTab('institutions')}
-              className={`px-6 py-2 rounded-md transition-all ${activeTab === 'institutions' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
-            >
-              Institutions
-            </button>
-          </div>
+<div className="flex bg-gray-900 rounded-lg p-1">
+             <button
+               onClick={() => setActiveTab('users')}
+               className={`px-6 py-2 rounded-md transition-all ${activeTab === 'users' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
+             >
+               Users
+             </button>
+             <button
+               onClick={() => setActiveTab('resumes')}
+               className={`px-6 py-2 rounded-md transition-all ${activeTab === 'resumes' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
+             >
+               Resumes
+             </button>
+             <button
+               onClick={() => setActiveTab('institutions')}
+               className={`px-6 py-2 rounded-md transition-all ${activeTab === 'institutions' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
+             >
+               Institutions
+             </button>
+             <button
+               onClick={() => setActiveTab('coordinators')}
+               className={`px-6 py-2 rounded-md transition-all ${activeTab === 'coordinators' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
+             >
+               Coordinators
+             </button>
+           </div>
           <div className="relative w-full md:w-96">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
             <input
@@ -192,47 +198,117 @@ export default function Admin() {
 
         {/* Content Table */}
         <div className="bg-gray-900/50 border border-gray-800 rounded-xl overflow-hidden">
-          {loading ? (
-            <div className="p-12 text-center text-gray-400">Loading data...</div>
-          ) : activeTab === 'institutions' ? (
-            <table className="w-full text-left">
-              <thead>
-                <tr className="bg-gray-900 border-b border-gray-800">
-                  <th className="px-6 py-4 text-sm font-semibold text-gray-400">Institution</th>
-                  <th className="px-6 py-4 text-sm font-semibold text-gray-400">Tier</th>
-                  <th className="px-6 py-4 text-sm font-semibold text-gray-400">Credits Remaining</th>
-                  <th className="px-6 py-4 text-sm font-semibold text-gray-400">Status</th>
-                  <th className="px-6 py-4 text-sm font-semibold text-gray-400">Coordinator</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-800">
-                {institutions.map((inst) => (
-                  <tr key={inst.id} className="hover:bg-gray-800/30 transition-colors">
-                    <td className="px-6 py-4">
-                      <div>
-                        <p className="font-medium">{inst.name}</p>
-                        <p className="text-xs text-gray-500">{inst.adminEmail}</p>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="px-2 py-1 rounded text-xs font-bold uppercase bg-orange-500/20 text-orange-400">
-                        {inst.tier}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-gray-400">{inst.creditsRemaining} / {inst.creditsPurchased}</td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${
-                        inst.status === 'active' ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'
-                      }`}>
-                        {inst.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-gray-400 text-sm">{inst.coordinatorEmail}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : activeTab === 'users' ? (
+{loading ? (
+             <div className="p-12 text-center text-gray-400">Loading data...</div>
+           ) : activeTab === 'institutions' ? (
+             <table className="w-full text-left">
+               <thead>
+                 <tr className="bg-gray-900 border-b border-gray-800">
+                   <th className="px-6 py-4 text-sm font-semibold text-gray-400">Institution</th>
+                   <th className="px-6 py-4 text-sm font-semibold text-gray-400">Tier</th>
+                   <th className="px-6 py-4 text-sm font-semibold text-gray-400">Credits Remaining</th>
+                   <th className="px-6 py-4 text-sm font-semibold text-gray-400">Status</th>
+                   <th className="px-6 py-4 text-sm font-semibold text-gray-400">Coordinator</th>
+                 </tr>
+               </thead>
+               <tbody className="divide-y divide-gray-800">
+                 {institutions.map((inst) => (
+                   <tr key={inst.id} className="hover:bg-gray-800/30 transition-colors">
+                     <td className="px-6 py-4">
+                       <div>
+                         <p className="font-medium">{inst.name}</p>
+                         <p className="text-xs text-gray-500">{inst.adminEmail}</p>
+                       </div>
+                     </td>
+                     <td className="px-6 py-4">
+                       <span className="px-2 py-1 rounded text-xs font-bold uppercase bg-orange-500/20 text-orange-400">
+                         {inst.tier}
+                       </span>
+                     </td>
+                     <td className="px-6 py-4 text-gray-400">{inst.creditsRemaining} / {inst.creditsPurchased}</td>
+                     <td className="px-6 py-4">
+                       <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${
+                         inst.status === 'active' ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'
+                       }`}>
+                         {inst.status}
+                       </span>
+                     </td>
+                     <td className="px-6 py-4 text-gray-400 text-sm">{inst.coordinatorEmail}</td>
+                   </tr>
+                 ))}
+               </tbody>
+             </table>
+           ) : activeTab === 'coordinators' ? (
+             <div className="space-y-6">
+               <div className="bg-gray-900/50 border border-gray-800 rounded-xl overflow-hidden">
+                 <div className="px-6 py-4 border-b border-gray-800">
+                   <h2 className="text-lg font-semibold">Coordinators ({coordinators.length})</h2>
+                 </div>
+                 <table className="w-full text-left">
+                   <thead>
+                     <tr className="bg-gray-900 border-b border-gray-800">
+                       <th className="px-6 py-3 text-sm font-semibold text-gray-400">Coordinator</th>
+                       <th className="px-6 py-3 text-sm font-semibold text-gray-400">Institutions Referred</th>
+                       <th className="px-6 py-3 text-sm font-semibold text-gray-400">Commission Owed</th>
+                       <th className="px-6 py-3 text-sm font-semibold text-gray-400">Commission Paid</th>
+                       <th className="px-6 py-3 text-sm font-semibold text-gray-400">Actions</th>
+                     </tr>
+                   </thead>
+                   <tbody className="divide-y divide-gray-800">
+                     {coordinators.map((coord) => (
+                       <tr key={coord.uid} className="hover:bg-gray-800/30 transition-colors">
+                         <td className="px-6 py-4">
+                           <div className="flex items-center gap-3">
+                             <img src={coord.photoURL || '/default-avatar.png'} alt="" className="w-8 h-8 rounded-full" />
+                             <div>
+                               <p className="font-medium">{coord.displayName}</p>
+                               <p className="text-xs text-gray-500">{coord.email}</p>
+                             </div>
+                           </div>
+                         </td>
+                         <td className="px-6 py-4">{coord.institutionsReferred.length}</td>
+                         <td className="px-6 py-4 text-green-400">₹{(coord.commissionOwed || 0).toLocaleString()}</td>
+                         <td className="px-6 py-4 text-blue-400">₹{(coord.commissionPaid || 0).toLocaleString()}</td>
+                         <td className="px-6 py-4 flex space-x-2">
+                           <button
+                             onClick={() => {
+                               // Mark payout as paid - we'd need to know the amount, but for simplicity
+                               // we'll just mark the full owed amount as paid
+                               fetch(`/api/admin/payout`, {
+                                 method: 'POST',
+                                 headers: {
+                                   'Content-Type': 'application/json',
+                                   'Authorization': `Bearer ${localStorage.getItem('firebaseIdToken') || ''}`
+                                 },
+                                 body: JSON.stringify({
+                                   coordinatorId: coord.uid,
+                                   amount: coord.commissionOwed || 0
+                                 })
+                               }).then(() => {
+                                 // Update local state
+                                 setCoordinators(prev => prev.map(c => 
+                                   c.uid === coord.uid 
+                                     ? {...c, commissionPaid: (c.commissionOwed || 0), commissionOwed: 0} 
+                                     : c
+                                 ));
+                               });
+                             }}
+                             className="flex items-center gap-1 px-2 py-1 rounded text-xs font-bold uppercase transition-colors bg-green-500/20 text-green-400 hover:bg-green-500/30"
+                           >
+                             <CheckCircle size={12} />
+                             Mark Paid
+                           </button>
+                         </td>
+                       </tr>
+                     ))}
+                     {coordinators.length === 0 && (
+                       <tr><td colSpan={5} className="px-6 py-8 text-center text-gray-500">No coordinators yet</td></tr>
+                     )}
+                   </tbody>
+                 </table>
+               </div>
+             </div>
+           ) : activeTab === 'users' ? (
             <table className="w-full text-left">
               <thead>
                 <tr className="bg-gray-900 border-b border-gray-800">

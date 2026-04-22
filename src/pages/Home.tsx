@@ -283,8 +283,8 @@ export default function Home() {
           </div>
           <p className="text-gray-500 text-sm">© 2026 ResumeAaaS. Built with Groq AI & Firebase.</p>
           <div className="flex gap-6 text-gray-400">
-            <a href="#" className="hover:text-white transition-colors">Privacy</a>
-            <a href="#" className="hover:text-white transition-colors">Terms</a>
+            <a href="/privacy" className="hover:text-white transition-colors">Privacy</a>
+            <a href="/terms" className="hover:text-white transition-colors">Terms</a>
             <a href="#" className="hover:text-white transition-colors">Contact</a>
           </div>
         </div>

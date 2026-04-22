@@ -24,7 +24,9 @@ export default function CoordinatorDashboard() {
       }
 
       setIsCoordinator(true);
-      const res = await fetch(`/api/coordinator/${user.uid}/commissions`);
+      const coordinatorDocId = userData?.coordinatorDocId;
+      if (!coordinatorDocId) { setLoading(false); return; }
+      const res = await fetch(`/api/coordinator/${coordinatorDocId}/commissions`);
       const result = await res.json();
       if (result.success) setCommission(result.data);
       setLoading(false);

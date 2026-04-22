@@ -219,53 +219,64 @@ export default function Editor() {
     }
   };
 
-  const handleExport = async (format: 'pdf' | 'docx') => {
-    if (!resume || !user) return;
+   const handleExport = async (format: 'pdf' | 'docx') => {
+     if (!resume || !user) return;
 
-    // Gate: Check if resume is already exported
-    if (resume.isExported) {
-      setError('Your resume is locked. Click "Unlock to Edit" first, then export again.');
-      return;
-    }
+     // Gate: Check if resume is already exported
+     if (resume.isExported) {
+       setError('Your resume is locked. Click "Unlock to Edit" first, then export again.');
+       return;
+     }
 
-    if (analysis && analysis.plagScore > 60) {
-      setError('Download blocked: Plagiarism score is too high (>60%). Please revise your content.');
-      return;
-    }
+     if (analysis && analysis.plagScore > 60) {
+       setError('Download blocked: Plagiarism score is too high (>60%). Please revise your content.');
+       return;
+     }
 
-    setIsSaving(true);
-    setError(null);
+     setIsSaving(true);
+     setError(null);
 
-    try {
-      const userRef = doc(db, 'users', user.uid);
-      const userDoc = await getDoc(userRef);
-      const userData = userDoc.data();
+     try {
+       const userRef = doc(db, 'users', user.uid);
+       const userDoc = await getDoc(userRef);
+       const userData = userDoc.data();
 
-      const retailCredits = userData?.credits || 0;
-      const instCredits = userData?.institutionalCredits || 0;
-      const totalCredits = retailCredits + instCredits;
-      const isAdmin = userData?.role === 'admin';
+       const retailCredits = userData?.credits || 0;
+       const instCredits = userData?.institutionalCredits || 0;
+       const totalCredits = retailCredits + instCredits;
+       const isAdmin = userData?.role === 'admin';
 
-      if (totalCredits <= 0 && !isAdmin) {
-        setIsSaving(false);
-        await handleBuyCredit(format);
-        return;
-      }
+       const hasRetailCredit = retailCredits > 0;
+       const hasInstitutionalCredit = instCredits > 0;
 
-      // Deduct: use institutionalCredits first, then retail credits
-      if (instCredits > 0) {
-        await updateDoc(userRef, { institutionalCredits: instCredits - 1 });
-      } else {
-        await updateDoc(userRef, { credits: retailCredits - 1 });
-      }
+       if (!hasRetailCredit && !hasInstitutionalCredit && !isAdmin) {
+         setIsSaving(false);
+         await handleBuyCredit(format);
+         return;
+       }
 
-      await handleExportDirect(format);
-    } catch (err) {
-      setError(`Failed to export as ${format.toUpperCase()}.`);
-    } finally {
-      setIsSaving(false);
-    }
-  };
+       // Deduct: use institutionalCredits first, then retail credits
+       if (hasInstitutionalCredit) {
+         // Deduct one institutional credit
+         await updateDoc(userRef, { institutionalCredits: instCredits - 1 });
+         // Call API to record credit usage in institution records
+         await fetch(`/api/institution/use-credit`, {
+           method: 'POST',
+           headers: { 'Content-Type': 'application/json' },
+           body: JSON.stringify({ studentUid: user.uid })
+         });
+       } else if (hasRetailCredit) {
+         // Deduct one retail credit
+         await updateDoc(userRef, { credits: retailCredits - 1 });
+       }
+
+       await handleExportDirect(format);
+     } catch (err) {
+       setError(`Failed to export as ${format.toUpperCase()}.`);
+     } finally {
+       setIsSaving(false);
+     }
+   };
 
   const unlockResume = async () => {
     if (!resume) return;

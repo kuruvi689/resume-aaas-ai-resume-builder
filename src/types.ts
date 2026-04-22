@@ -72,6 +72,7 @@ export interface UserProfile {
   isPremium: boolean;
   resumesCreated: number;
   role: 'admin' | 'user';
+  institutionalCredits?: number;   // undefined means 0 — not yet granted
 }
 
 export interface UsageTracking {

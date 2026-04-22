@@ -8,8 +8,12 @@ import Editor from './pages/Editor';
 import Admin from './pages/Admin';
 import InstitutionRegister from './pages/InstitutionRegister';
 import InstitutionDashboard from './pages/InstitutionDashboard';
+import InstitutionStudents from './pages/InstitutionStudents';
 import CoordinatorDashboard from './pages/CoordinatorDashboard';
 import AdminRoute from './components/AdminRoute';
+import ProtectedRoute from './components/ProtectedRoute';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import TermsAndConditions from './pages/TermsAndConditions';
 import { AlertCircle } from 'lucide-react';
 
 // Error Boundary
@@ -60,10 +64,12 @@ export default function App() {
           <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
           <Route path="/editor/:id" element={<PrivateRoute><Editor /></PrivateRoute>} />
           <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
-          <Route path="/institution/register" element={<InstitutionRegister />} />
-          <Route path="/institution/dashboard" element={<PrivateRoute><InstitutionDashboard /></PrivateRoute>} />
-          <Route path="/resume-builder-b2b" element={<AdminRoute><Admin /></AdminRoute>} />
-          <Route path="/coordinator/dashboard" element={<PrivateRoute><CoordinatorDashboard /></PrivateRoute>} />
+        <Route path="/institution/register" element={<InstitutionRegister />} />
+        <Route path="/institution/dashboard" element={<ProtectedRoute role="institutionAdmin"><InstitutionDashboard /></ProtectedRoute>} />
+        <Route path="/institution/students" element={<ProtectedRoute role="institutionAdmin"><InstitutionStudents /></ProtectedRoute>} />
+        <Route path="/coordinator/dashboard" element={<ProtectedRoute role="coordinator"><CoordinatorDashboard /></ProtectedRoute>} />
+          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/terms" element={<TermsAndConditions />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </Router>
